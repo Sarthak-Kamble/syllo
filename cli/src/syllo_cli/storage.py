@@ -88,7 +88,6 @@ def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
 
 
 # ---- projects ----
-
 def create_project(
     conn: sqlite3.Connection, name: str, description: str | None
 ) -> str:
@@ -127,3 +126,58 @@ def list_projects(conn: sqlite3.Connection) -> list[sqlite3.Row]:
         "SELECT id, name, description, created_at FROM projects "
         "WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE"
     ).fetchall()
+
+
+# ---- notes ----
+def create_note(conn: sqlite3.Connection, project_id: str, content: str) -> str:
+    note_id = _new_id()
+    now = _now()
+    with conn:
+        conn.execute(
+            "INSERT INTO notes (id, project_id, content, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (note_id, project_id, content, now, now),
+        )
+    return note_id
+
+
+def list_notes(
+    conn: sqlite3.Connection, project_id: str, limit: int
+) -> list[sqlite3.Row]:
+    """The latest `limit` notes of a project, newest first."""
+    return conn.execute(
+        "SELECT id, content, created_at FROM notes "
+        "WHERE project_id = ? AND deleted_at IS NULL "
+        "ORDER BY created_at DESC, rowid DESC LIMIT ?",
+        (project_id, limit),
+    ).fetchall()
+
+
+def find_notes_by_id_prefix(conn: sqlite3.Connection, prefix: str) -> list[sqlite3.Row]:
+    """Up to 6 live notes whose id starts with `prefix`."""
+    return conn.execute(
+        "SELECT n.id, n.content, n.created_at, p.name AS project "
+        "FROM notes n JOIN projects p ON p.id = n.project_id "
+        "WHERE substr(n.id, 1, ?) = ? AND n.deleted_at IS NULL "
+        "LIMIT 6",
+        (len(prefix), prefix),
+    ).fetchall()
+
+
+def update_note_content(conn: sqlite3.Connection, note_id: str, content: str) -> None:
+    with conn:
+        conn.execute(
+            "UPDATE notes SET content = ?, updated_at = ? "
+            "WHERE id = ? AND deleted_at IS NULL",
+            (content, _now(), note_id),
+        )
+
+
+def soft_delete_note(conn: sqlite3.Connection, note_id: str) -> None:
+    now = _now()
+    with conn:
+        conn.execute(
+            "UPDATE notes SET deleted_at = ?, updated_at = ? "
+            "WHERE id = ? AND deleted_at IS NULL",
+            (now, now, note_id),
+        )
