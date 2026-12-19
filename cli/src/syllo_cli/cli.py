@@ -204,3 +204,42 @@ def delete(
                 raise typer.Exit()
         services.delete_note(conn, note_id)
     typer.echo(f"Deleted note {note['id'][:8]}.")
+
+
+@app.command("draft")
+def draft(
+    kind: str = typer.Option("post", "--type", "-t", help="What to write (post)"),
+    project: str | None = typer.Option(
+        None, "--project", "-p", help="Project name (default: the current project)"
+    ),
+    limit: int = typer.Option(
+        30, "--limit", "-n", help="How many of the latest notes to use"
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Show what would be sent, without calling the model"
+    ),
+):
+    """Draft a post from a project's notes."""
+    with session() as conn:
+        req = services.build_draft_request(conn, kind, project, limit)
+
+        if dry_run:
+            typer.echo("--- SYSTEM PROMPT ---")
+            typer.echo(req.system)
+            typer.echo("--- USER PROMPT ---")
+            typer.echo(req.user)
+            return
+
+        if req.note_count < 3:
+            typer.echo(
+                f"Heads up: only {req.note_count} note(s) in '{req.project}'. "
+                "The draft will be thin.",
+                err=True,
+            )
+        typer.echo(
+            f"Drafting a {kind} from {req.note_count} note(s) in '{req.project}'...",
+            err=True,
+        )
+        text = services.generate_draft(req)
+
+    typer.echo(text)

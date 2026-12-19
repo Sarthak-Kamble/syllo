@@ -3,6 +3,10 @@ import re
 
 from syllo_cli import storage
 
+from dataclasses import dataclass
+
+from syllo_cli import llm, prompts, storage
+
 CURRENT_PROJECT_KEY = "current_project_id"
 
 
@@ -129,3 +133,49 @@ def delete_note(conn: sqlite3.Connection, id_prefix: str) -> dict:
     note = get_note(conn, id_prefix)
     storage.soft_delete_note(conn, note["id"])
     return note
+
+
+# ---- drafts ----
+MAX_PROMPT_CHARS = 20_000
+
+@dataclass
+class DraftRequest:
+    system: str
+    user: str
+    project: str
+    note_count: int
+
+
+def build_draft_request(
+    conn: sqlite3.Connection,
+    kind: str = "post",
+    project_name: str | None = None,
+    limit: int = 30,
+) -> DraftRequest:
+    kind = kind.strip().lower()
+    if kind not in prompts.KINDS:
+        raise SylloError(
+            f"Unknown draft type '{kind}'. Choose from: {', '.join(prompts.KINDS)}."
+        )
+
+    project, notes = list_notes(conn, project_name, limit)
+    if not notes:
+        raise SylloError(
+            f"'{project['name']}' has no notes yet. "
+            'Add some with: syllo add "what you did"'
+        )
+
+    system, user = prompts.build(kind, project, notes)
+    if len(system) + len(user) > MAX_PROMPT_CHARS:
+        raise SylloError(
+            f"Those {len(notes)} notes are too long to send in one request. "
+            f"Try a smaller --limit, for example: -n {max(1, len(notes) // 2)}"
+        )
+    return DraftRequest(system, user, project["name"], len(notes))
+
+
+def generate_draft(request: DraftRequest) -> str:
+    try:
+        return llm.generate(request.system, request.user)
+    except llm.LLMError as e:
+        raise SylloError(str(e)) from None
