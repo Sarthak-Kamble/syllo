@@ -33,7 +33,10 @@ def _resolve_project(conn: sqlite3.Connection, name: str | None) -> dict:
     current_id = storage.get_setting(conn, CURRENT_PROJECT_KEY)
     project = storage.get_project(conn, current_id) if current_id else None
     if project is None:
-        raise SylloError('No current project. Create one with: syllo project new "name"')
+        raise SylloError(
+            'No current project. Run "syllo init", or create one with: '
+            'syllo project new "name"'
+        )
     return dict(project)
 
 
@@ -52,10 +55,13 @@ def create_project(
         raise SylloError(f"A project named '{name}' already exists.") from None
 
     # Rule: your first project automatically becomes the current one.
-    if storage.get_setting(conn, CURRENT_PROJECT_KEY) is None:
+    became_current = storage.get_setting(conn, CURRENT_PROJECT_KEY) is None
+    if became_current:
         storage.set_setting(conn, CURRENT_PROJECT_KEY, project_id)
 
-    return dict(storage.get_project(conn, project_id))
+    project = dict(storage.get_project(conn, project_id))
+    project["became_current"] = became_current
+    return project
 
 
 def list_projects(conn: sqlite3.Connection) -> list[dict]:

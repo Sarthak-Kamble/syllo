@@ -4,24 +4,24 @@ import groq
 
 from dotenv import load_dotenv
 
-from syllo_cli.config import APP_DIR
+from syllo_cli import config
+
+# from syllo_cli.config import APP_DIR
 
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 class LLMError(Exception):
     """A problem talking to the LLM. The message is safe to show to the user."""
 
+class KeyRejectedError(LLMError):
+    """Groq says this API key is not valid."""
 
 def generate(system: str, user: str) -> str:
 
-    load_dotenv(APP_DIR / ".env")
-
-    api_key = os.environ.get("GROQ_API_KEY")
+    api_key = config.groq_key()
+    
     if not api_key:
-        raise LLMError(
-            "GROQ_API_KEY is not set. Create a key at https://console.groq.com/keys "
-            "and set it as an environment variable."
-        )
+        raise LLMError("No Groq API key found. Run 'syllo init' to add one.")
 
     model = os.environ.get("SYLLO_MODEL", DEFAULT_MODEL)
     client = groq.Groq(api_key=api_key)
@@ -51,3 +51,16 @@ def generate(system: str, user: str) -> str:
     if not text or not text.strip():
         raise LLMError("The model returned an empty reply. Try again.")
     return text.strip()
+
+# Function to check if the Added Groq is valid or not
+def check_key(api_key: str) -> None:
+    """Make one cheap call to find out whether Groq accepts the key."""
+    client = groq.Groq(api_key=api_key)
+    try:
+        client.models.list()
+    except groq.AuthenticationError:
+        raise KeyRejectedError("Groq rejected that key.") from None
+    except groq.APIConnectionError:
+        raise LLMError("Could not reach Groq to check the key.") from None
+    except groq.APIStatusError as e:
+        raise LLMError(f"Groq returned an error (status {e.status_code}).") from None

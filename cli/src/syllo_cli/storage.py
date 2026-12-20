@@ -2,7 +2,9 @@ import sqlite3
 import uuid
 from datetime import datetime, timezone
 
-from syllo_cli.config import APP_DIR, DB_PATH
+from syllo_cli import config
+
+# from syllo_cli.config import APP_DIR, DB_PATH
 
 # Each entry is one migration. Never edit an old entry after you've used it;
 # add a new one at the end instead.
@@ -39,14 +41,19 @@ MIGRATIONS = [
     """,
 ]
 
+class StorageError(Exception):
+    """The database file can't be opened."""
 
 class DuplicateProjectError(Exception):
     """A project with this name already exists."""
 
-
 def connect() -> sqlite3.Connection:
-    APP_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    path = config.db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        conn = sqlite3.connect(path)
+    except sqlite3.Error as e:
+        raise StorageError(f"Can't open the database at {path}: {e}") from None
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     _migrate(conn)
