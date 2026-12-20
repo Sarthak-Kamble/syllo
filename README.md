@@ -31,7 +31,7 @@ Close the terminal and open a new one.
 ### 2. Install syllo
 
 ```
-uv tool install git+https://github.com/YOUR-GITHUB-USERNAME/syllo#subdirectory=cli
+uv tool install git+https://github.com/Sarthak-Kamble/syllo#subdirectory=cli
 ```
 
 Check that it worked:
