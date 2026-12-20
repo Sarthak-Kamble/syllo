@@ -185,3 +185,15 @@ def generate_draft(request: DraftRequest) -> str:
         return llm.generate(request.system, request.user)
     except llm.LLMError as e:
         raise SylloError(str(e)) from None
+
+
+# ---- setup ----
+def check_groq_key(api_key: str) -> bool | None:
+    """True if Groq accepts the key, False if it rejects it, None if we couldn't tell."""
+    try:
+        llm.check_key(api_key)
+    except llm.KeyRejectedError:
+        return False
+    except llm.LLMError:
+        return None
+    return True
