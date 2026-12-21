@@ -1,3 +1,5 @@
+import sys
+
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -9,7 +11,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
 from pathlib import Path
 
-from syllo_cli import config, services, storage
+from syllo_cli import config, services, storage, banner
 
 console = Console()
 
@@ -286,6 +288,7 @@ def draft(
 @app.command("init")
 def init():
     """Guided setup: Groq key, where notes are stored, and your first project."""
+    banner.show()
     typer.echo("Welcome to syllo. This takes about a minute.\n")
 
     # 1. Groq API key
@@ -382,3 +385,10 @@ def show_config():
         )
     else:
         typer.echo("Groq API key  : not set (run 'syllo init')")
+
+
+def run() -> None:
+    """Console entry point: show the banner for a bare 'syllo' or 'syllo --help'."""
+    if sys.argv[1:] in ([], ["--help"], ["-h"]):
+        banner.show()
+    app()
